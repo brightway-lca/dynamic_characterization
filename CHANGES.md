@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Version 2.0.0. The call syntax of 1.x is unchanged; the results change. See "Migrating to 2.0" in the usage documentation.
+## [2.0.0] - (2026-12-01)
+
+The call syntax of 1.x is unchanged; the results change. See "Migrating to 2.0" in the usage documentation.
 
 ### Changed (breaking: results)
 * The default characterization functions reproduce the IPCC AR6 emission metrics (WG1 Ch. 7, Tables 7.15 and 7.SM.7): climate-carbon feedback for non-CO2 gases (Gasser et al. 2017), fossil and non-fossil CH4 with the CO2 from oxidation, N2O with its ozone and CH4 effects, the CFC-11/12 adjustment, the SF6 lifetime of Table 7.15, AR6 radiative efficiencies of CO2, CH4 and N2O, and annual forcing that adds up to AGWP(H), with the forcing of the first year stamped at the emission date. GWP100 then matches the static IPCC 2021 factors, e.g. fossil CH4 29.8 (1.x: 26.7), N2O 273 (263.6), CF4 7380 (7058); 184 of the 189 flows of the ecoinvent 3.12 IPCC 2021 GWP100 method agree within 1 %.
