@@ -2,8 +2,6 @@
 
 The default method "watanabe2026" is tested in test_paper_watanabe2026.py.
 
-Imports must stay at module level and this module must sort before test_prospective.py, which
-replaces `dynamic_characterization` in sys.modules when it is collected.
 """
 
 import bw2data as bd
@@ -23,8 +21,8 @@ from dynamic_characterization.options import CharacterizationOptions
 from dynamic_characterization.prospective import set_scenario
 
 CCF = ar6_core.ccf_parameters()
-AR6 = {"parameter_set": "ar6", "prospective_method": "ar6"}
-OPTIONS = CharacterizationOptions(parameter_set="ar6", prospective_method="ar6")
+AR6 = {"prospective_method": "ar6"}
+OPTIONS = CharacterizationOptions(prospective_method="ar6")
 DATE = pd.Timestamp("2030-01-01")
 
 
@@ -106,7 +104,7 @@ def test_ch4_and_n2o_follow_the_scenario(scenario):
 
 
 def test_gases_without_co2_terms_do_not_depend_on_the_scenario(scenario):
-    options = CharacterizationOptions(parameter_set="ar6", prospective_method="ar6", climate_carbon_feedback=False)
+    options = CharacterizationOptions(prospective_method="ar6", climate_carbon_feedback=False)
     cf4 = prospective_function("75-73-0", options=options)
     assert cf4.agwp_for(DATE, 100) == pytest.approx(float(ar6_core.agwp(gases.halocarbon("75-73-0"), 100.0)), rel=1e-12)
 
@@ -214,10 +212,17 @@ def test_fallback_to_ipcc_false_keeps_only_scenario_gases():
 
 
 @bw2test
-def test_unsupported_settings_raise():
+def test_time_varying_re_and_long_horizons():
+    """The "ar6" method ignores time_varying_re (with a warning); horizons > 100 yr are truncated."""
     ids = setup_project()
     set_scenario(iam="MESSAGE", ssp="SSP2", rcp="4.5")
-    with pytest.raises(NotImplementedError, match="time_varying_re"):
-        characterize(inventory(ids), metric="pGWP", base_lcia_method=METHOD, time_varying_re=True, characterization_options=AR6)
-    with pytest.raises(ValueError, match="up to 100 years"):
-        characterize(inventory(ids), metric="pGWP", base_lcia_method=METHOD, time_horizon=150, characterization_options=AR6)
+    plain = characterize(inventory(ids), metric="pGWP", base_lcia_method=METHOD, characterization_options=AR6)
+    ar6_prospective._WARNED.clear()
+    with pytest.warns(UserWarning, match="time_varying_re"):
+        varying = characterize(
+            inventory(ids), metric="pGWP", base_lcia_method=METHOD, time_varying_re=True, characterization_options=AR6
+        )
+    pd.testing.assert_frame_equal(plain, varying)
+    with pytest.warns(UserWarning, match="truncated"):
+        long = characterize(inventory(ids), metric="pGWP", base_lcia_method=METHOD, time_horizon=150, characterization_options=AR6)
+    pd.testing.assert_frame_equal(plain, long)

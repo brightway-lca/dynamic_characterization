@@ -1,4 +1,4 @@
-"""Default characterization functions with characterization_options={"parameter_set": "ar6"}."""
+"""Default characterization functions (IPCC AR6) built from a static LCIA method."""
 
 import warnings
 
@@ -8,7 +8,6 @@ import pandas as pd
 import pytest
 from bw2data.tests import bw2test
 
-import dynamic_characterization.dynamic_characterization as dc
 from dynamic_characterization import CharacterizationOptions, characterize, compare_with_static
 from dynamic_characterization.dynamic_characterization import (
     clear_characterization_function_cache,
@@ -20,7 +19,7 @@ from dynamic_characterization.ipcc_ar6.radiative_forcing import (
     characterize_co2_uptake_ar6,
 )
 
-AR6 = {"parameter_set": "ar6"}
+AR6 = {}  # the default options
 METHOD = ("test", "IPCC 2021", "GWP100")
 
 # name, categories, type, CAS, static GWP100 (ecoinvent IPCC 2021 / AR6 Table 7.15 and 7.SM.7)
@@ -73,12 +72,10 @@ def test_compare_with_static_matches_ar6_factors():
         assert table.loc[ids[code], "dynamic_gwp"] == pytest.approx(static, rel=0.01, abs=1e-3), code
 
 
-@bw2test
-def test_compare_with_static_legacy_reproduces_known_gap():
-    ids = setup_project()
-    table = compare_with_static(METHOD, 100, {"parameter_set": "legacy"}).set_index("flow")
-    assert table.loc[ids["ch4_fossil"], "dynamic_gwp"] == pytest.approx(26.71, abs=0.01)
-    assert table.loc[ids["n2o"], "dynamic_gwp"] == pytest.approx(263.6, abs=0.1)
+def test_parameter_set_is_not_an_option():
+    """The AR6 functions are the only ones since 2.0; there is no parameter set to choose."""
+    with pytest.raises(ValueError, match="Unknown characterization option"):
+        CharacterizationOptions.from_value({"parameter_set": "ar6"})
 
 
 @bw2test
@@ -128,12 +125,11 @@ def test_options_change_the_functions():
     no_ccf = create_characterization_functions_from_method(
         METHOD, characterization_options=dict(AR6, climate_carbon_feedback=False)
     )
-    legacy = create_characterization_functions_from_method(
-        METHOD, characterization_options={"parameter_set": "legacy"}
-    )
+    default = create_characterization_functions_from_method(METHOD)
     assert plain[ids["n2o"]] is not no_ccf[ids["n2o"]]
     assert plain[ids["n2o"]].agwp(100) > no_ccf[ids["n2o"]].agwp(100)
-    assert legacy[ids["co2_fossil"]] is characterize_co2
+    assert default[ids["co2_fossil"]] is characterize_co2
+    assert default[ids["n2o"]] is plain[ids["n2o"]]
 
 
 def inventory(ids):
@@ -178,26 +174,17 @@ def test_vectorized_radiative_forcing_equals_row_loop():
 
 
 @bw2test
-def test_future_warning_once_without_options(monkeypatch):
+def test_no_warning_without_options():
     setup_project()
-    monkeypatch.setattr(dc, "_DEFAULT_PARAMETER_SET_WARNED", False)
-    with pytest.warns(FutureWarning, match="parameter_set"):
-        create_characterization_functions_from_method(METHOD)
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        clear_characterization_function_cache()
-        create_characterization_functions_from_method(METHOD)  # only once per process
-        create_characterization_functions_from_method(METHOD, characterization_options={"parameter_set": "legacy"})
+        create_characterization_functions_from_method(METHOD)
 
 
 def test_option_validation():
     with pytest.raises(ValueError, match="Unknown characterization option"):
         CharacterizationOptions.from_value({"parameterset": "ar6"})
     with pytest.raises(ValueError):
-        CharacterizationOptions.from_value({"parameter_set": "ar7"})
-    with pytest.raises(ValueError):
         CharacterizationOptions.from_value({"ch4_oxidation_yield": 1.5})
-    with pytest.raises(NotImplementedError):
-        CharacterizationOptions.from_value({"parameter_set": "fair_irf"})
-    assert CharacterizationOptions.from_value(AR6) == CharacterizationOptions(parameter_set="ar6")
+    assert CharacterizationOptions.from_value(AR6) == CharacterizationOptions()
     assert hash(CharacterizationOptions.from_value(dict(AR6, flow_overrides={1: {"origin": "fossil"}})))
