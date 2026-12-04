@@ -27,8 +27,8 @@
     ]
   },
   "co2": {
-    "_source": "co2.py and notebook 335: Meinshausen 2020 ERF of +1 ppm, x1.05 adjustment; Joos et al. 2013 impulse response",
-    "radiative_efficiency_W_m2_ppm": 0.013330689487029318,
+    "_source": "radiative efficiency: derivative of the Meinshausen 2020 forcing relative to pre-industrial at the 2019 background, x1.05 adjustment, as corrected by the AR6 WGI errata (7 Oct 2025; 1.39e-5 W m-2 ppb-1); impulse response: Joos et al. 2013 (co2.py, notebook 335)",
+    "radiative_efficiency_W_m2_ppm": 0.013876805909029954,
     "a": [
       0.2173,
       0.224,
@@ -42,8 +42,8 @@
     ]
   },
   "ch4": {
-    "_source": "ch4.py and notebook 335; oxidation: AR6 Eq. 7.SM.5.8 and Section 7.6.1.3",
-    "radiative_efficiency_direct_W_m2_ppb": 0.00038864402860869495,
+    "_source": "ch4.py and notebook 335; direct radiative efficiency as corrected by the AR6 WGI errata (7 Oct 2025; 3.74e-4 W m-2 ppb-1); oxidation: AR6 Eq. 7.SM.5.8 and Section 7.6.1.3",
+    "radiative_efficiency_direct_W_m2_ppb": 0.0003742973028741936,
     "tropospheric_adjustment": -0.14,
     "_radiative_efficiency_direct": "Meinshausen 2020 SARF x (1 + tropospheric_adjustment); a scenario-dependent SARF gets the same adjustment",
     "radiative_efficiency_ozone_W_m2_ppb": 0.00014,
@@ -57,8 +57,8 @@
     "oxidation_lifetime": 9.7
   },
   "n2o": {
-    "_source": "n2o.py and notebook 335 (CH4 destruction from AR5 8.SM.11.3.3)",
-    "radiative_efficiency_direct_W_m2_ppb": 0.00319550741640458,
+    "_source": "n2o.py and notebook 335 (CH4 destruction from AR5 8.SM.11.3.3); direct radiative efficiency as corrected by the AR6 WGI errata (7 Oct 2025; 3.21e-3 W m-2 ppb-1)",
+    "radiative_efficiency_direct_W_m2_ppb": 0.0032102204163150794,
     "tropospheric_adjustment": 0.07,
     "radiative_efficiency_ozone_W_m2_ppb": 0.00055,
     "ch4_per_n2o": -1.7,
@@ -74,7 +74,7 @@
     "lifetime_overrides": {
       "2551-62-4": {
         "lifetime": 1000.0,
-        "_source": "SF6: AR6 Table 7.15 (GWP100 24 300, as in the static IPCC 2021 methods) uses a lifetime of 1000 yr; Table 7.SM.7 keeps the Hodnebrog et al. 2020 value of 3200 yr (GWP100 25 200)"
+        "_source": "SF6: the assessed lifetime of 1000 yr (AR6 Section 2.2.4.3), as in the corrected Table 7.SM.7 of the AR6 WGI errata (7 Oct 2025; GWP100 23 500); hodnebrog20.csv has 3200 yr"
       }
     }
   },

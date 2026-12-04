@@ -72,28 +72,33 @@ For the prospective metrics (`pGWP`, `pGTP`), you need to set a background scena
 ## Default characterization functions (IPCC AR6)
 
 The default characterization functions reproduce the IPCC AR6 emission metrics (WG1 Ch. 7,
-Tables 7.15 and 7.SM.7); no option is needed:
+Tables 7.15 and 7.SM.7, as corrected by the AR6 WGI errata of 7 October 2025); no option is
+needed:
 
 ```python
 characterize(dynamic_inventory_df, metric="GWP", base_lcia_method=method)
 ```
 
-| flow | static (IPCC 2021) | ≤ 1.x | 2.0 |
-|---|---|---|---|
-| Methane, fossil | 29.8 | 26.7 | 29.8 |
-| Methane, non-fossil | 27.0 | 26.7 | 27.0 |
-| Dinitrogen monoxide | 273 | 263.6 | 273 |
-| Tetrafluoromethane | 7380 | 7058 | 7380 |
-| Carbon monoxide, fossil | 4.06 | 1.57 | 3.20 |
-| Carbon monoxide, non-fossil | 2.49 | 1.57 | 1.63 |
-| Hydrogen | 11.6 | – | 11.4 |
-| VOC, volatile organic compounds | 4.5 | – | 4.50 |
+| flow | AR6 (errata 2025) | static IPCC 2021 (ecoinvent 3.12) | ≤ 1.x | 2.0.0 | ≥ 2.0.1 |
+|---|---|---|---|---|---|
+| Methane, fossil | 28.1 | 29.8 | 26.7 | 29.8 | 28.0 |
+| Methane, non-fossil | 25.3 | 27.0 | 26.7 | 27.0 | 25.3 |
+| Dinitrogen monoxide | 267 | 273 | 263.6 | 273 | 267 |
+| Tetrafluoromethane | 7110 | 7380 | 7058 | 7380 | 7100 |
+| Carbon monoxide, fossil | – | 4.06 | 1.57 | 3.20 | 3.14 |
+| Carbon monoxide, non-fossil | – | 2.49 | 1.57 | 1.63 | 1.57 |
+| Hydrogen | – | 11.6 | – | 11.4 | 10.9 |
+| VOC, volatile organic compounds | – | 4.5 | – | 4.50 | 4.32 |
 
-GWP100 per kg. All halocarbons of AR6 Table 7.SM.7 are reproduced within the table's rounding,
-except SF6, which follows Table 7.15 (lifetime 1000 yr, GWP100 24 300) like the static methods.
-Against the ecoinvent 3.12 "IPCC 2021, climate change: total (excl. biogenic CO2)" GWP100 method,
-184 of its 189 flows agree within 1 %; the other five have factors rounded to one significant
-digit (butane 0.006, tetrafluoroethene 0.004). The functions include:
+GWP100 per kg. The corrected AR6 Tables 7.15 and 7.SM.7 are reproduced within their rounding (SF6
+with the assessed lifetime of 1000 yr, as in the corrected table).
+
+**Comparison with static methods.** The AR6 WGI errata of 7 October 2025 corrected the radiative
+efficiencies of CO2, CH4 and N2O (1.39e-5, 3.74e-4, 3.21e-3 W m⁻² ppb⁻¹ instead of 1.33e-5,
+3.89e-4, 3.19e-3) and with them Tables 7.15 and 7.SM.7. Static "IPCC 2021" methods published
+before, such as ecoinvent 3.12, use the original values, so the dynamic GWP100 of non-CO2 gases is
+2–6 % below their factors (ecoinvent 3.12 IPCC 2021 GWP100: dynamic/static 0.94–0.99, median
+0.96). Version 2.0.0 of this package still followed the original tables. The functions include:
 
 - the climate–carbon feedback of non-CO2 gases (Gasser et al. 2017);
 - the CO2 from the oxidation of fossil CH4; non-fossil CH4 follows the AR6 convention;
@@ -112,7 +117,7 @@ Options (all are keys of `characterization_options`; see `CharacterizationOption
 |---|---|---|
 | `climate_carbon_feedback` | `True` | climate–carbon feedback for non-CO2 gases |
 | `ccf_parameters` | `"gasser2017_mean"` | or `"gasser2017_upper"` / `"gasser2017_lower"` (±1 SD) |
-| `biogenic_oxidation_co2` | `"ar6"` | non-fossil CH4: `"ar6"` (27.0), `"neutral"` (CH4 pulse only, 27.9) or `"explicit"` (oxidation CO2 counted, uptake modelled in the inventory, 29.8) |
+| `biogenic_oxidation_co2` | `"ar6"` | non-fossil CH4: `"ar6"` (25.3), `"neutral"` (CH4 pulse only, 26.2) or `"explicit"` (oxidation CO2 counted, uptake modelled in the inventory, 28.0) |
 | `ch4_oxidation_yield` | 0.75 | fraction of CH4 oxidised to CO2 |
 | `unspecified_origin` | `"fossil"` | origin of CH4 flows without a fossil/non-fossil suffix |
 | `flow_overrides` | `{}` | `{flow id or (database, code): {"species": ..., "origin": ...}}` |
@@ -131,15 +136,15 @@ lifetime of Warwick et al. (2023) where it matters (H2).
 
 | species | default set | other sets | GWP100 per kg (default) |
 |---|---|---|---|
-| CO | `fry2012_4regions` (11 models) | `derwent2001`, `berntsen2005_uio`, `berntsen2005_lmdz`, `fuglestvedt2010_mean3` | 1.63 (+1.57 oxidation CO2 if fossil) |
-| VOC | `fry2012_4regions` (per kg C; 0.845 kg C per kg VOC) | `collins2002` (per kg VOC) | 4.50 |
-| H2 | `warwick2023` | `sand2023` | 11.4 (Sand: 11.7) |
-| NOx (opt-in) | `fry2012_4regions` (per kg N) | – | −3.8 per kg NO, −2.5 per kg NO2 |
-| nitrate (opt-in) | `bauer2007` (per kg N) | – | −10.4 per kg NO additionally |
+| CO | `fry2012_4regions` (11 models) | `derwent2001`, `berntsen2005_uio`, `berntsen2005_lmdz`, `fuglestvedt2010_mean3` | 1.57 (+1.57 oxidation CO2 if fossil) |
+| VOC | `fry2012_4regions` (per kg C; 0.845 kg C per kg VOC) | `collins2002` (per kg VOC) | 4.32 |
+| H2 | `warwick2023` | `sand2023` | 10.9 (Sand: 11.3) |
+| NOx (opt-in) | `fry2012_4regions` (per kg N) | – | −3.7 per kg NO, −2.4 per kg NO2 |
+| nitrate (opt-in) | `bauer2007` (per kg N) | – | −10.0 per kg NO additionally |
 
 - The default CO value is lower than the static 2.49 of the IPCC 2021 methods, which is the
   midpoint of the older single-model range of AR5 (Fuglestvedt et al. 2010). The multi-model mean
-  of Fry et al. (2012) is the more robust basis; `fuglestvedt2010_mean3` gives 2.45.
+  of Fry et al. (2012) is the more robust basis; `fuglestvedt2010_mean3` gives 2.35.
 - Non-fossil CO is treated as carbon neutral (no oxidation CO2), as in the static factors, unless
   `biogenic_oxidation_co2="explicit"`.
 - NO, NO2 and "Nitrogen oxides" are characterized only with `include_nox=True`: the sign and size
@@ -162,7 +167,8 @@ function names) but changes the results:
 
 - **Default functions**: the IPCC AR6 functions above replace the simplified ones of 1.x (no
   climate–carbon feedback, no oxidation CO2 of fossil CH4, CO as oxidation only, annual forcing
-  summed to H − 1). GWP100 rises, e.g. fossil CH4 26.7 → 29.8, N2O 263.6 → 273, CF4 7058 → 7380;
+  summed to H − 1). GWP100 changes, e.g. fossil CH4 26.7 → 28.0, N2O 263.6 → 267, CF4 7058 → 7100 (2.0.0 followed the
+  original AR6 tables: 29.8, 273, 7380; 2.0.1 applies the AR6 errata of October 2025);
   H2 and VOC are now characterized, NO/NOx on request (`include_nox=True`).
 - **Time convention**: the forcing of the first year is stamped at the emission date (1.x: zero at
   the emission date, the first year's forcing one year later).

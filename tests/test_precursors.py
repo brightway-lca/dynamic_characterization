@@ -216,11 +216,11 @@ def test_default_precursor_functions():
     ids = setup_project()
     table = compare_with_static(METHOD, 100, AR6).set_index("flow")
     gwp = table["dynamic_gwp"]
-    assert gwp[ids["co_non_fossil"]] == pytest.approx(1.63, abs=0.01)  # Fry et al. 2012 with AR6 CO2
-    assert gwp[ids["co_fossil"]] == pytest.approx(1.63 + 1.57, abs=0.02)
+    assert gwp[ids["co_non_fossil"]] == pytest.approx(1.57, abs=0.01)  # Fry et al. 2012 with AR6 CO2
+    assert gwp[ids["co_fossil"]] == pytest.approx(1.57 + 1.57, abs=0.02)
     assert gwp[ids["co_soil"]] == gwp[ids["co_fossil"]]
-    assert gwp[ids["h2"]] == pytest.approx(11.37, abs=0.02)  # Warwick et al. 2023
-    assert gwp[ids["voc"]] == pytest.approx(4.5, rel=0.01)  # Fry et al. 2012, 0.845 kg C / kg VOC
+    assert gwp[ids["h2"]] == pytest.approx(10.92, abs=0.02)  # Warwick et al. 2023, with the corrected AR6 CO2
+    assert gwp[ids["voc"]] == pytest.approx(4.32, rel=0.01)  # Fry et al. 2012, 0.845 kg C / kg VOC
     assert gwp[ids["nmvoc"]] == gwp[ids["voc"]]
     for code in ("no", "nox", "hydrogen_sulfide"):
         assert np.isnan(gwp[ids[code]]), code  # NOx is opt-in
@@ -231,10 +231,11 @@ def test_nox_opt_in_and_parameter_sets():
     ids = setup_project()
     options = dict(AR6, include_nox=True, precursor_parameter_sets={"H2": "sand2023", "CO": "derwent2001"})
     gwp = compare_with_static(METHOD, 100, options).set_index("flow")["dynamic_gwp"]
-    assert gwp[ids["no"]] == pytest.approx(-8.59 * 14.007 / 30.006 * 8.56 / 8.947, rel=0.01)
+    agwp_co2 = float(ar6_core.agwp(gases.co2(), 100.0)) * 1e14
+    assert gwp[ids["no"]] == pytest.approx(-8.59 * 14.007 / 30.006 * 8.56 / agwp_co2, rel=0.01)
     assert gwp[ids["nox"]] == pytest.approx(gwp[ids["no"]] * 30.006 / 46.006)
-    assert gwp[ids["h2"]] == pytest.approx(11.73, abs=0.02)
-    assert gwp[ids["co_non_fossil"]] == pytest.approx(1.90, abs=0.01)
+    assert gwp[ids["h2"]] == pytest.approx(11.27, abs=0.02)
+    assert gwp[ids["co_non_fossil"]] == pytest.approx(1.83, abs=0.01)
 
 
 @bw2test
@@ -271,4 +272,4 @@ def test_characterize_with_precursors():
     rf = characterize(df, base_lcia_method=METHOD, time_horizon=100, characterization_options=AR6)
     assert set(rf.flow) == {ids["co_fossil"], ids["h2"], ids["voc"]}
     gwp = characterize(df, metric="GWP", base_lcia_method=METHOD, time_horizon=100, characterization_options=AR6)
-    assert gwp.amount.sum() == pytest.approx(10 * 3.20 + 2 * 11.37 + 5 * 4.50, rel=0.01)
+    assert gwp.amount.sum() == pytest.approx(10 * 3.14 + 2 * 10.92 + 5 * 4.32, rel=0.01)

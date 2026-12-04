@@ -218,7 +218,8 @@ def test_public_names_are_the_ar6_functions():
 
     co2 = ipcc_ar6.characterize_co2.agwp(100)
     assert ipcc_ar6.characterize_co2 is characterize_co2_ar6
-    assert ipcc_ar6.characterize_ch4.agwp(100) / co2 == pytest.approx(29.8, rel=0.005)  # fossil CH4
-    assert ipcc_ar6.characterize_n2o.agwp(100) / co2 == pytest.approx(273, rel=0.005)
-    assert ipcc_ar6.characterize_co.agwp(100) / co2 == pytest.approx(3.20, abs=0.01)  # fossil CO, all effects
+    # corrected AR6 Table 7.15 (AR6 WGI errata, 7 October 2025)
+    assert ipcc_ar6.characterize_ch4.agwp(100) / co2 == pytest.approx(28.1, rel=0.005)  # fossil CH4
+    assert ipcc_ar6.characterize_n2o.agwp(100) / co2 == pytest.approx(267, rel=0.005)
+    assert ipcc_ar6.characterize_co.agwp(100) / co2 == pytest.approx(3.14, abs=0.01)  # fossil CO, all effects
     assert ipcc_ar6.characterize_co2_uptake.agwp(100) == pytest.approx(-co2)

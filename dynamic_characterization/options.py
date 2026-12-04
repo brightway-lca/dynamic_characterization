@@ -30,7 +30,7 @@ class CharacterizationOptions:
         Gasser et al. (2017) parameter set; mean is AR6, upper/lower are +-1 SD.
     biogenic_oxidation_co2 : {"ar6", "neutral", "explicit"}
         Treatment of the carbon in non-fossil CH4 (see
-        ``ipcc_ar6.gases.ch4``). Default ``"ar6"`` (GWP100 27.0).
+        ``ipcc_ar6.gases.ch4``). Default ``"ar6"`` (GWP100 25.3).
     ch4_oxidation_yield : float, optional
         Fraction of CH4 oxidised to CO2. Default None = AR6 value 0.75.
     unspecified_origin : {"fossil", "non-fossil"}
