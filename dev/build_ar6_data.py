@@ -3,9 +3,10 @@
 Every value follows the IPCC AR6 metric code (https://github.com/chrisroadmap/ar6, commit
 24f279260fc2d1ebd09b2bd4114f2be11859e925, ``src/ar6/metrics`` and notebook
 ``335_chapter7_generate_metrics.ipynb``), which produced AR6 WG1 Table 7.SM.7. The radiative
-efficiencies of CO2, CH4 and N2O are the Meinshausen et al. (2020) forcing for a +1 ppm / +1 ppb
-perturbation at the notebook's 2019 background concentrations, times the AR6 tropospheric
-adjustments, exactly as in that code. The formula is reimplemented here (identical to
+efficiencies of CO2, CH4 and N2O are the derivative of the Meinshausen et al. (2020) forcing,
+relative to pre-industrial, at the notebook's 2019 background concentrations, times the AR6
+tropospheric adjustments: the corrected calculation of the AR6 WGI errata (7 October 2025),
+which replaced the AR6 code's use of the 2019 background as reference concentration. The formula is reimplemented here (identical to
 ``fair.forcing.ghg.meinshausen``), so the package needs no FaIR dependency.
 
     python dev/build_ar6_data.py           # write the files
@@ -36,6 +37,12 @@ A3, B3, D3 = -8.9603e-05, -0.00012462, 0.045194
 # background concentrations of notebook 335 (cell 7): CO2 ppm, CH4 ppb, N2O ppb
 BACKGROUND = {"co2": 409.9, "ch4": 1866.3, "n2o": 332.1}
 
+# pre-industrial concentrations of Meinshausen et al. (2020), the reference of the forcing formula
+PREINDUSTRIAL = (277.15, 731.41, 273.87)
+
+# AR6 tropospheric adjustments of CO2, CH4 and N2O (AR6 Section 7.3.2.1)
+ADJUSTMENTS = (0.05, -0.14, 0.07)
+
 
 def meinshausen(conc, ref):
     """ERF of (co2, ch4, n2o) relative to ``ref`` (fair.forcing.ghg.meinshausen, scale_F2x=False)."""
@@ -54,12 +61,45 @@ def meinshausen(conc, ref):
     return f_co2, f_ch4, f_n2o
 
 
-def parameters() -> dict:
+def radiative_efficiencies():
+    """
+    Radiative efficiencies of CO2 [W m-2 ppm-1], CH4 and N2O [W m-2 ppb-1] incl. the AR6
+    tropospheric adjustments: the derivative of the Meinshausen et al. (2020) forcing, relative to
+    pre-industrial concentrations, at the 2019 background (central difference).
+
+    This is the corrected calculation of the AR6 WGI errata (version 7 October 2025, Chapter 7
+    p. 1012 and Tables 7.15 / 7.SM.7): 1.39e-5, 3.74e-4 and 3.21e-3 W m-2 ppb-1.
+    """
+    background = np.array([BACKGROUND["co2"], BACKGROUND["ch4"], BACKGROUND["n2o"]])
+    h = 1e-4
+    result = []
+    for i, adjustment in enumerate(ADJUSTMENTS):
+        up, down = background.copy(), background.copy()
+        up[i] += h
+        down[i] -= h
+        derivative = (meinshausen(up, PREINDUSTRIAL)[i] - meinshausen(down, PREINDUSTRIAL)[i]) / (2 * h)
+        result.append(derivative * (1 + adjustment))
+    return tuple(result)
+
+
+def radiative_efficiencies_ar6_2021():
+    """
+    The radiative efficiencies as computed for the original (2021) AR6 Tables 7.15 and 7.SM.7:
+    the forcing of a +1 ppm / +1 ppb step with the 2019 background as reference concentration
+    (AR6 metric code, notebook 335). Corrected by the AR6 WGI errata of 7 October 2025; kept only
+    to show in the tests that the 2021 tables follow from this and nothing else.
+    """
     co2, ch4, n2o = BACKGROUND["co2"], BACKGROUND["ch4"], BACKGROUND["n2o"]
     ref = (co2, ch4, n2o)
-    re_co2_ppm = meinshausen((co2 + 1, ch4, n2o), ref)[0] * (1 + 0.05)
-    re_ch4_direct = meinshausen((co2, ch4 + 1, n2o), ref)[1] * (1 - 0.14)
-    re_n2o_direct = meinshausen((co2, ch4, n2o + 1), ref)[2] * (1 + 0.07)
+    return (
+        meinshausen((co2 + 1, ch4, n2o), ref)[0] * (1 + ADJUSTMENTS[0]),
+        meinshausen((co2, ch4 + 1, n2o), ref)[1] * (1 + ADJUSTMENTS[1]),
+        meinshausen((co2, ch4, n2o + 1), ref)[2] * (1 + ADJUSTMENTS[2]),
+    )
+
+
+def parameters() -> dict:
+    re_co2_ppm, re_ch4_direct, re_n2o_direct = radiative_efficiencies()
 
     return {
         "_source": (
@@ -83,13 +123,13 @@ def parameters() -> dict:
             "d": [3.424102092311, 285.003477841911],
         },
         "co2": {
-            "_source": "co2.py and notebook 335: Meinshausen 2020 ERF of +1 ppm, x1.05 adjustment; Joos et al. 2013 impulse response",
+            "_source": "radiative efficiency: derivative of the Meinshausen 2020 forcing relative to pre-industrial at the 2019 background, x1.05 adjustment, as corrected by the AR6 WGI errata (7 Oct 2025; 1.39e-5 W m-2 ppb-1); impulse response: Joos et al. 2013 (co2.py, notebook 335)",
             "radiative_efficiency_W_m2_ppm": re_co2_ppm,
             "a": [0.2173, 0.2240, 0.2824, 0.2763],
             "tau": [394.4, 36.54, 4.304],
         },
         "ch4": {
-            "_source": "ch4.py and notebook 335; oxidation: AR6 Eq. 7.SM.5.8 and Section 7.6.1.3",
+            "_source": "ch4.py and notebook 335; direct radiative efficiency as corrected by the AR6 WGI errata (7 Oct 2025; 3.74e-4 W m-2 ppb-1); oxidation: AR6 Eq. 7.SM.5.8 and Section 7.6.1.3",
             "radiative_efficiency_direct_W_m2_ppb": re_ch4_direct,
             "tropospheric_adjustment": -0.14,
             "_radiative_efficiency_direct": "Meinshausen 2020 SARF x (1 + tropospheric_adjustment); a scenario-dependent SARF gets the same adjustment",
@@ -101,7 +141,7 @@ def parameters() -> dict:
             "oxidation_lifetime": 9.7,
         },
         "n2o": {
-            "_source": "n2o.py and notebook 335 (CH4 destruction from AR5 8.SM.11.3.3)",
+            "_source": "n2o.py and notebook 335 (CH4 destruction from AR5 8.SM.11.3.3); direct radiative efficiency as corrected by the AR6 WGI errata (7 Oct 2025; 3.21e-3 W m-2 ppb-1)",
             "radiative_efficiency_direct_W_m2_ppb": re_n2o_direct,
             "tropospheric_adjustment": 0.07,
             "radiative_efficiency_ozone_W_m2_ppb": 5.5e-4,
@@ -115,7 +155,7 @@ def parameters() -> dict:
             "lifetime_overrides": {
                 "2551-62-4": {
                     "lifetime": 1000.0,
-                    "_source": "SF6: AR6 Table 7.15 (GWP100 24 300, as in the static IPCC 2021 methods) uses a lifetime of 1000 yr; Table 7.SM.7 keeps the Hodnebrog et al. 2020 value of 3200 yr (GWP100 25 200)",
+                    "_source": "SF6: the assessed lifetime of 1000 yr (AR6 Section 2.2.4.3), as in the corrected Table 7.SM.7 of the AR6 WGI errata (7 Oct 2025; GWP100 23 500); hodnebrog20.csv has 3200 yr",
                 }
             },
         },
@@ -139,6 +179,9 @@ SHORT_LIVED_SOURCE = "short-lived: tau_O3 = 0.267 yr, Fuglestvedt et al. 2010 Se
 # AGWP of CO2 [W m-2 yr kg-1] that the sources used for their published GWPs (test references)
 AGWP_CO2_FRY2012 = {"20": 2.42e-14, "100": 8.56e-14}  # implied by Fry et al. 2012 Table S2
 AGWP_CO2_AR4 = {"20": 2.47e-14, "100": 8.69e-14, "500": 28.6e-14}  # AR4 WG1 Table 2.14
+# AR6 Table 7.SM.7 as published in 2021 (before the errata of 7 Oct 2025), used by Warwick et al.
+# 2023 and Sand et al. 2023 for their GWPs
+AGWP_CO2_AR6_2021 = {"20": 2.43e-14, "100": 8.95e-14, "500": 3.14e-13}
 
 
 def _component(name, forcing, response_time, source, response_time_source=None, status="literature"):
@@ -210,7 +253,7 @@ def _warwick2023():
             "total": [34.4, 11.5],
             "horizons": [20, 100],
             "components": {"CH4": [14.7, 5.2], "O3": [10.0, 3.2], "stratospheric H2O": [9.7, 3.1]},
-            "agwp_co2": "ar6",
+            "agwp_co2": AGWP_CO2_AR6_2021,
             "source": "Warwick et al. 2023, Table 3 (AR6 column)",
         },
     }
@@ -233,7 +276,7 @@ def _sand2023():
             _component("O3, tropospheric", 0.18 * per_tg, 0.0, src, instantaneous, "fallback"),
             _component("stratospheric H2O", 0.13 * per_tg, 0.0, src, instantaneous, "fallback"),
         ],
-        "published": {"total": [37.3, 11.6, 3.31], "horizons": [20, 100, 500], "agwp_co2": "ar6", "source": "Sand et al. 2023, main text"},
+        "published": {"total": [37.3, 11.6, 3.31], "horizons": [20, 100, 500], "agwp_co2": AGWP_CO2_AR6_2021, "source": "Sand et al. 2023, main text"},
     }
 
 

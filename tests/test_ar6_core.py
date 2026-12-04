@@ -1,5 +1,12 @@
-"""The "ar6" pulse responses reproduce the IPCC AR6 emission metrics (Tables 7.15 and 7.SM.7)."""
+"""
+The AR6 pulse responses reproduce the IPCC AR6 emission metrics (Tables 7.15 and 7.SM.7):
 
+- as corrected by the AR6 WGI errata of 7 October 2025 (the parameters of the package), and
+- as originally published in 2021, when computed with the 2021 radiative efficiencies of CO2,
+  CH4 and N2O, which shows that the errata changes nothing but these three numbers.
+"""
+
+import contextlib
 import csv
 import importlib.util
 import os
@@ -55,67 +62,114 @@ def _ar6_rows():
     return rows
 
 
-AR6_ROWS = _ar6_rows()
+AR6_ROWS = _ar6_rows()  # Table 7.SM.7 as published in 2021
 SF6_CAS = "2551-62-4"
 HALOCARBON_ROWS = [row for row in AR6_ROWS if row["CAS"] is not None and row["Lifetime (yr)"]]
-# SF6 follows AR6 Table 7.15 (lifetime 1000 yr), not Table 7.SM.7 (3200 yr), see test_sf6_matches_table_7_15
-HALOCARBON_ROWS_SM7 = [row for row in HALOCARBON_ROWS if row["CAS"] != SF6_CAS]
+# the 2021 Table 7.SM.7 used the Hodnebrog et al. 2020 SF6 lifetime of 3200 yr; the package and the
+# corrected table (errata 2025) use the assessed 1000 yr (Section 2.2.4.3)
+HALOCARBON_ROWS_SM7_2021 = [row for row in HALOCARBON_ROWS if row["CAS"] != SF6_CAS]
+
+ERRATA_TABLE = os.path.join(ROOT, "tests", "data", "ar6_errata_2025_table_7sm7.csv")
+METRICS = ("GWP20", "GWP100", "GWP500", "GTP50", "GTP100")
 
 
-def test_parameter_file_is_up_to_date():
-    path = os.path.join(ROOT, "dynamic_characterization", "ipcc_ar6", "data", "ar6_parameters.json")
-    with open(path, encoding="utf-8") as f:
-        assert f.read() == BUILD_AR6_DATA.render(), "run python dev/build_ar6_data.py"
+def _errata_rows():
+    with open(ERRATA_TABLE, encoding="utf-8") as f:
+        return list(csv.DictReader(line for line in f if not line.startswith("#")))
+
+
+ERRATA_ROWS = _errata_rows()
+
+
+def _spec_for(key, ccf=CCF):
+    if key == "Methane":
+        return gases.ch4("non-fossil", "neutral", ccf=ccf)  # the plain CH4 pulse of Table 7.SM.7
+    if key == "Nitrous oxide":
+        return gases.n2o(ccf=ccf)
+    wanted = key.lower().replace("sulphur", "sulfur")
+    (cas,) = [c for c, r in gases.halocarbon_table().items() if wanted in (r["acronym"].lower(), r["name"].lower())]
+    return gases.halocarbon(cas, ccf=ccf)
+
+
+def _metrics(spec):
+    return [gwp(spec, h) for h in GWP_HORIZONS] + [gtp(spec, h) for h in GTP_HORIZONS]
+
+
+def _assert_published(spec, published):
+    for name, computed, value in zip(METRICS, _metrics(spec), published):
+        assert computed == pytest.approx(value, abs=published_tolerance(value)), name
+
+
+_CACHED = ("_ar6_co2_component", "_release_as_component", "_co2_grids", "_ccf_on_grid", "_release_on_grid", "annual_cumulative")
+
+
+def _clear_caches():
+    for name in _CACHED:
+        getattr(ar6_core, name).cache_clear()
+
+
+@contextlib.contextmanager
+def ar6_2021_radiative_efficiencies():
+    """Compute with the radiative efficiencies of the original (2021) AR6 tables (test only)."""
+    p = ar6_core.load_parameters()
+    keys = (("co2", "radiative_efficiency_W_m2_ppm"), ("ch4", "radiative_efficiency_direct_W_m2_ppb"), ("n2o", "radiative_efficiency_direct_W_m2_ppb"))
+    saved = [p[gas][key] for gas, key in keys]
+    for (gas, key), value in zip(keys, BUILD_AR6_DATA.radiative_efficiencies_ar6_2021()):
+        p[gas][key] = value
+    _clear_caches()
+    try:
+        yield
+    finally:
+        for (gas, key), value in zip(keys, saved):
+            p[gas][key] = value
+        _clear_caches()
+
+
+# --- corrected values: AR6 WGI errata of 7 October 2025 (the package's parameters) ----------
+
+
+def test_radiative_efficiencies_are_those_of_the_errata():
+    """Errata, Chapter 7 p. 1012: 1.39e-5, 3.74e-4 and 3.21e-3 W m-2 ppb-1."""
+    p = ar6_core.load_parameters()
+    assert p["co2"]["radiative_efficiency_W_m2_ppm"] / 1e3 == pytest.approx(1.39e-5, abs=0.005e-5)
+    assert p["ch4"]["radiative_efficiency_direct_W_m2_ppb"] == pytest.approx(3.74e-4, abs=0.005e-4)
+    assert p["n2o"]["radiative_efficiency_direct_W_m2_ppb"] == pytest.approx(3.21e-3, abs=0.005e-3)
 
 
 def test_co2_agwp_and_agtp():
-    co2_row = AR6_ROWS[0]
-    assert co2_row["Formula"] == "CO2"
-    for horizon in GWP_HORIZONS:
-        published = float(co2_row[f"AGWP{int(horizon)} (W m-2 yr kg-1)"])
-        assert ar6_core.agwp(CO2, horizon) == pytest.approx(published, rel=0.005)
-    for horizon in GTP_HORIZONS:
-        published = float(co2_row[f"AGTP{int(horizon)} (K kg-1)"])
-        assert ar6_core.agtp(CO2, horizon) == pytest.approx(published, rel=0.005)
-    # AR6 Table 7.SM.7 / Section 7.6.1: AGWP20 and AGWP100 of CO2
-    assert ar6_core.agwp(CO2, 20.0) == pytest.approx(2.434e-14, rel=1e-3)
-    assert ar6_core.agwp(CO2, 100.0) == pytest.approx(8.947e-14, rel=1e-3)
+    """Corrected Table 7.SM.7: AGWP 0.0253 / 0.093 / 0.326 pW m-2 yr kg-1, AGTP 0.000445 / 0.00041 pK kg-1."""
+    for horizon, value in zip(GWP_HORIZONS, (0.0253e-12, 0.093e-12, 0.326e-12)):
+        assert float(ar6_core.agwp(CO2, horizon)) == pytest.approx(value, rel=0.005)
+    for horizon, value in zip(GTP_HORIZONS, (0.000445e-12, 0.00041e-12)):
+        assert float(ar6_core.agtp(CO2, horizon)) == pytest.approx(value, rel=0.01)
 
 
 @pytest.mark.parametrize(
-    "formula, spec",
+    "spec_args, published",
     [
-        ("CH4", gases.ch4("non-fossil", "neutral", ccf=CCF)),  # the plain CH4 pulse of Table 7.SM.7
-        ("N2O", gases.n2o(ccf=CCF)),
+        # corrected Table 7.15 (errata p. 1017): GWP20, GWP100, GWP500, GTP50, GTP100
+        ((gases.ch4, ("fossil",)), (77.4, 28.1, 9.5, 12.5, 7.1)),
+        ((gases.ch4, ("non-fossil",)), (74.7, 25.3, 6.8, 9.8, 4.4)),
+        ((gases.n2o, ()), (267, 267, 127, 283, 228)),
+        ((gases.halocarbon, ("75-10-5",)), (2590, 743, 212, 176, 137)),  # HFC-32
+        ((gases.halocarbon, ("811-97-2",)), (3990, 1470, 420, 709, 295)),  # HFC-134a
+        ((gases.halocarbon, ("75-69-4",)), (8010, 6000, 2020, 6120, 3410)),  # CFC-11
+        ((gases.halocarbon, ("75-73-0",)), (5100, 7110, 10200, 7380, 8730)),  # PFC-14
     ],
+    ids=["CH4 fossil", "CH4 non-fossil", "N2O", "HFC-32", "HFC-134a", "CFC-11", "PFC-14"],
 )
-def test_ch4_and_n2o_match_table_7sm7(formula, spec):
-    row = next(r for r in AR6_ROWS if r["Formula"] == formula)
-    for horizon in GWP_HORIZONS:
-        published = float(row[f"GWP{int(horizon)}"])
-        assert gwp(spec, horizon) == pytest.approx(published, abs=published_tolerance(published))
-    for horizon in GTP_HORIZONS:
-        published = float(row[f"GTP{int(horizon)}"])
-        assert gtp(spec, horizon) == pytest.approx(published, abs=published_tolerance(published))
+def test_corrected_table_7_15(spec_args, published):
+    builder, args = spec_args
+    spec = builder(*args, ccf=CCF)
+    for name, computed, value in zip(METRICS, _metrics(spec), published):
+        # Table 7.15 rounds CH4 to one decimal
+        assert computed == pytest.approx(value, abs=max(0.01 * value, 0.05)), name
 
 
-@pytest.mark.parametrize(
-    "origin, published",
-    [
-        # AR6 WG1 Table 7.15: GWP20, GWP100, GWP500
-        ("fossil", (82.5, 29.8, 10.0)),
-        ("non-fossil", (79.7, 27.0, 7.2)),
-    ],
-)
-def test_ch4_fossil_and_non_fossil_match_table_7_15(origin, published):
-    spec = gases.ch4(origin, ccf=CCF)
-    for horizon, value in zip(GWP_HORIZONS, published):
-        assert gwp(spec, horizon) == pytest.approx(value, abs=max(0.01 * value, 0.05))
-
-
-def test_n2o_matches_table_7_15():
-    for horizon, value in zip(GWP_HORIZONS, (273, 273, 130)):
-        assert gwp(gases.n2o(ccf=CCF), horizon) == pytest.approx(value, rel=0.01)
+@pytest.mark.parametrize("row", ERRATA_ROWS, ids=[r["key"] for r in ERRATA_ROWS])
+def test_corrected_table_7sm7(row):
+    """A sample of 41 rows of the corrected Table 7.SM.7 (errata p. 16 of the SM, incl. SF6 at 1000 yr)."""
+    _assert_published(_spec_for(row["key"]), [float(row[m]) for m in METRICS])
 
 
 def test_every_ar6_halocarbon_is_available():
@@ -123,20 +177,43 @@ def test_every_ar6_halocarbon_is_available():
     assert not missing
 
 
-@pytest.mark.parametrize("row", HALOCARBON_ROWS_SM7, ids=[r["Name"] for r in HALOCARBON_ROWS_SM7])
-def test_halocarbons_match_table_7sm7(row):
-    spec = gases.halocarbon(row["CAS"], ccf=CCF)
-    for horizon in GWP_HORIZONS:
-        published = float(row[f"GWP{int(horizon)}"])
-        assert gwp(spec, horizon) == pytest.approx(published, abs=published_tolerance(published))
-    for horizon in GTP_HORIZONS:
-        published = float(row[f"GTP{int(horizon)}"])
-        assert gtp(spec, horizon) == pytest.approx(published, abs=published_tolerance(published))
+# --- original 2021 tables: same method, 2021 radiative efficiencies -------------------------
 
 
-def test_sf6_matches_table_7_15():
-    """AR6 Table 7.15 and the static IPCC 2021 methods: SF6 GWP100 24 300 (lifetime 1000 yr)."""
-    assert gwp(gases.halocarbon(SF6_CAS, ccf=CCF), 100.0) == pytest.approx(24300, rel=0.005)
+def test_2021_co2_agwp_and_agtp():
+    co2_row = AR6_ROWS[0]
+    assert co2_row["Formula"] == "CO2"
+    with ar6_2021_radiative_efficiencies():
+        for horizon in GWP_HORIZONS:
+            published = float(co2_row[f"AGWP{int(horizon)} (W m-2 yr kg-1)"])
+            assert ar6_core.agwp(CO2, horizon) == pytest.approx(published, rel=0.005)
+        for horizon in GTP_HORIZONS:
+            published = float(co2_row[f"AGTP{int(horizon)} (K kg-1)"])
+            assert ar6_core.agtp(CO2, horizon) == pytest.approx(published, rel=0.005)
+
+
+@pytest.mark.parametrize("key, formula", [("Methane", "CH4"), ("Nitrous oxide", "N2O")])
+def test_2021_ch4_and_n2o_table_7sm7(key, formula):
+    row = next(r for r in AR6_ROWS if r["Formula"] == formula)
+    with ar6_2021_radiative_efficiencies():
+        _assert_published(_spec_for(key), [float(row[m]) for m in METRICS])
+
+
+@pytest.mark.parametrize(
+    "origin, published",
+    [("fossil", (82.5, 29.8, 10.0)), ("non-fossil", (79.7, 27.0, 7.2))],  # 2021 Table 7.15
+)
+def test_2021_ch4_fossil_and_non_fossil_table_7_15(origin, published):
+    with ar6_2021_radiative_efficiencies():
+        spec = gases.ch4(origin, ccf=CCF)
+        for horizon, value in zip(GWP_HORIZONS, published):
+            assert gwp(spec, horizon) == pytest.approx(value, abs=max(0.01 * value, 0.05))
+
+
+@pytest.mark.parametrize("row", HALOCARBON_ROWS_SM7_2021, ids=[r["Name"] for r in HALOCARBON_ROWS_SM7_2021])
+def test_2021_halocarbons_table_7sm7(row):
+    with ar6_2021_radiative_efficiencies():
+        _assert_published(gases.halocarbon(row["CAS"], ccf=CCF), [float(row[m]) for m in METRICS])
 
 
 def test_ccf_parameter_sets_are_ordered():

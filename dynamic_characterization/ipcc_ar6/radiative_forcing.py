@@ -1,6 +1,7 @@
 """
 Dynamic characterization functions based on the IPCC AR6 emission metrics (WG1 Ch. 7, Tables 7.15
-and 7.SM.7), built from the pulse responses of :mod:`.ar6_core` and :mod:`.gases`.
+and 7.SM.7, as corrected by the AR6 WGI errata of 7 October 2025), built from the pulse responses
+of :mod:`.ar6_core` and :mod:`.gases`.
 
 All functions have the signature ``(series, period=100, cumulative=False) -> CharacterizedRow``.
 The value stamped at ``date + k`` years is the forcing integrated over the year starting then
@@ -10,10 +11,10 @@ The public names of earlier versions are kept:
 
 - ``characterize_co2`` / ``characterize_co2_uptake``: CO2 (AR6 Table 7.SM.7 CO2 response);
 - ``characterize_ch4``: fossil CH4 incl. ozone, stratospheric water vapour, oxidation CO2 and the
-  climate-carbon feedback (GWP100 29.8);
-- ``characterize_n2o``: N2O incl. its ozone and CH4 effects and the climate-carbon feedback (273);
+  climate-carbon feedback (GWP100 28.1);
+- ``characterize_n2o``: N2O incl. its ozone and CH4 effects and the climate-carbon feedback (267);
 - ``characterize_co``: fossil CO incl. its ozone, CH4 and sulfate effects (Fry et al. 2012) and
-  oxidation CO2 (GWP100 3.2);
+  oxidation CO2 (GWP100 3.1);
 - ``create_generic_characterization_function``: a function from a user-supplied decay series.
 
 Before version 2.0 these were simplified functions without climate-carbon feedback, without the

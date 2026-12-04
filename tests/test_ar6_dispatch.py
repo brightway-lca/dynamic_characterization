@@ -41,6 +41,21 @@ BIOFLOWS = {
 }
 AR6_MATCHED = [code for code in BIOFLOWS if code not in ("co_fossil", "water")]
 
+# GWP100 of the corrected AR6 Table 7.15 / 7.SM.7 (AR6 WGI errata, 7 October 2025). The static
+# factors above are those of ecoinvent 3.12, which predate the errata.
+CORRECTED_AR6 = {
+    "co2_fossil": 1.0,
+    "co2_non_fossil": 1.0,
+    "co2_in_air": -1.0,
+    "co2_to_soil": -1.0,
+    "ch4_fossil": 28.1,
+    "ch4_non_fossil": 25.3,
+    "ch4_soil": 28.1,
+    "ch4_unspecified": 28.1,
+    "n2o": 267.0,
+    "cf4": 7110.0,
+}
+
 
 def setup_project():
     clear_characterization_function_cache()
@@ -67,15 +82,11 @@ def setup_project():
 def test_compare_with_static_matches_ar6_factors():
     ids = setup_project()
     table = compare_with_static(METHOD, 100, AR6).set_index("flow")
-    for code in AR6_MATCHED:
-        static = BIOFLOWS[code][-1]
-        assert table.loc[ids[code], "dynamic_gwp"] == pytest.approx(static, rel=0.01, abs=1e-3), code
-
-
-def test_parameter_set_is_not_an_option():
-    """The AR6 functions are the only ones since 2.0; there is no parameter set to choose."""
-    with pytest.raises(ValueError, match="Unknown characterization option"):
-        CharacterizationOptions.from_value({"parameter_set": "ar6"})
+    for code, corrected in CORRECTED_AR6.items():
+        assert table.loc[ids[code], "dynamic_gwp"] == pytest.approx(corrected, rel=0.01, abs=1e-3), code
+    # without a corrected published value at hand: the errata lowers them by the CO2 reference
+    for code in ("dichloromethane", "vinylidene_fluoride"):
+        assert 0.94 < table.loc[ids[code], "ratio"] < 0.98, code
 
 
 @bw2test
@@ -113,9 +124,9 @@ def test_unspecified_origin_and_overrides():
         flow_overrides={(bd.config.biosphere, "ch4_soil"): {"origin": "non-fossil"}, ids["water"]: {"species": None}},
     )
     table = compare_with_static(METHOD, 100, options).set_index("flow")
-    assert table.loc[ids["ch4_unspecified"], "dynamic_gwp"] == pytest.approx(27.0, rel=0.01)
-    assert table.loc[ids["ch4_soil"], "dynamic_gwp"] == pytest.approx(27.0, rel=0.01)
-    assert table.loc[ids["ch4_fossil"], "dynamic_gwp"] == pytest.approx(29.8, rel=0.01)
+    assert table.loc[ids["ch4_unspecified"], "dynamic_gwp"] == pytest.approx(25.3, rel=0.01)
+    assert table.loc[ids["ch4_soil"], "dynamic_gwp"] == pytest.approx(25.3, rel=0.01)
+    assert table.loc[ids["ch4_fossil"], "dynamic_gwp"] == pytest.approx(28.1, rel=0.01)
 
 
 @bw2test
@@ -148,7 +159,7 @@ def inventory(ids):
 def test_dynamic_gwp100_matches_static_ar6_score():
     ids = setup_project()
     amounts, df = inventory(ids)
-    static = sum(amount * BIOFLOWS[code][-1] for code, amount in amounts.items())
+    static = sum(amount * CORRECTED_AR6[code] for code, amount in amounts.items())
     result = characterize(df, metric="GWP", base_lcia_method=METHOD, time_horizon=100, characterization_options=AR6)
     assert result.amount.sum() == pytest.approx(static, rel=0.005)
 

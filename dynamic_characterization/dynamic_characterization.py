@@ -363,7 +363,8 @@ def create_characterization_functions_from_method(
     """
     Default dynamic characterization functions for the flows of a static LCIA method.
 
-    The functions reproduce the IPCC AR6 emission metrics (WG1 Ch. 7, Tables 7.15 and 7.SM.7):
+    The functions reproduce the IPCC AR6 emission metrics (WG1 Ch. 7, Tables 7.15 and 7.SM.7, as
+    corrected by the AR6 WGI errata of 7 October 2025):
     CO2, fossil and non-fossil CH4 (incl. oxidation CO2), N2O and all halocarbons of Table 7.SM.7,
     with the climate-carbon feedback; CO, VOC and H2 include their indirect effects from published
     parameter sets, NO/NOx optionally. Flows are matched by CAS number, then by exact name. With

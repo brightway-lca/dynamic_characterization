@@ -84,10 +84,10 @@ def ch4(
 
         - ``"ar6"``: oxidation CO2 is added and the carbon that was taken up by the biomass
           (M_CO2/M_CH4 kg CO2 per kg CH4) is subtracted at the time of emission, as in AR6
-          Table 7.15 "non-fossil" (GWP100 27.0).
+          Table 7.15 "non-fossil" (GWP100 25.3, corrected table of the AR6 errata 2025).
         - ``"neutral"``: neither term, i.e. the CH4 pulse alone (GWP100 27.9).
         - ``"explicit"``: oxidation CO2 is added, uptake is assumed to be modelled in the
-          inventory (GWP100 29.8, as fossil).
+          inventory (GWP100 28.0, as fossil).
     oxidation_yield : float, optional
         Fraction of the CH4 that is oxidised to CO2 (AR6: 0.75, range 0.5-1).
     ccf : CCFParameters, optional
@@ -165,7 +165,7 @@ def halocarbon_table() -> Dict[str, dict]:
     Rows of ``hodnebrog20.csv`` with a lifetime, keyed by canonical CAS number.
 
     Applies the CFC-11/12 tropospheric adjustment and the lifetime overrides of
-    ``ar6_parameters.json`` (SF6: 1000 yr as in AR6 Table 7.15).
+    ``ar6_parameters.json`` (SF6: the assessed 1000 yr, as in the corrected AR6 Table 7.SM.7).
     """
     adjustment = load_parameters()["halocarbons"]["tropospheric_adjustment"]
     lifetime_overrides = load_parameters()["halocarbons"]["lifetime_overrides"]

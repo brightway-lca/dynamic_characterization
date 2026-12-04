@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.1] - (unreleased)
+
+### Fixed
+* The IPCC AR6 metrics now follow the AR6 WGI errata of 7 October 2025. The radiative efficiencies of CO2, CH4 and N2O are the derivative of the Meinshausen et al. (2020) forcing relative to pre-industrial concentrations: 1.39e-5, 3.74e-4 and 3.21e-3 W m-2 ppb-1. The original AR6 calculation, which 2.0.0 reproduced, used the 2019 background as reference concentration (1.33e-5, 3.89e-4, 3.19e-3); the errata corrected these values and Tables 7.15 and 7.SM.7. GWP100 changes, e.g. fossil CH4 29.8 -> 28.0, non-fossil CH4 27.0 -> 25.3, N2O 273 -> 267, CF4 7380 -> 7100, SF6 24 300 -> 23 400; the GWPs of precursors drop by 4 % with the CO2 reference (CO 1.63 -> 1.57, H2 11.4 -> 10.9, VOC 4.50 -> 4.32). The corrected Table 7.15 and a sample of 41 rows of the corrected Table 7.SM.7 are reproduced within their rounding; with the original radiative efficiencies, the same method still reproduces the original tables.
+* The dynamic GWP100 of non-CO2 gases is therefore 2-6 % below the static factors of "IPCC 2021" methods that predate the errata (e.g. ecoinvent 3.12: dynamic/static 0.94-0.99).
+* The prospective metrics (scenario radiative efficiencies) are unchanged.
+
 ## [2.0.0] - (2026-12-01)
 
 The call syntax of 1.x is unchanged; the results change. See "Migrating to 2.0" in the usage documentation.

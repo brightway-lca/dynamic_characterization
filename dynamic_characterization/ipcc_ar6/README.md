@@ -6,7 +6,8 @@ indirect effects of CO, VOC, H2 and NOx.
 
 `ar6_core.py`, `gases.py` and `make_characterization_function` in `radiative_forcing.py`
 reproduce the IPCC AR6 WG1 emission metrics (Forster et al. 2021, Section 7.6 and 7.SM.5,
-Tables 7.15 and 7.SM.7), following the AR6 metric code
+Tables 7.15 and 7.SM.7), as corrected by the AR6 WGI errata of 7 October 2025, following the AR6
+metric code
 (https://github.com/chrisroadmap/ar6, commit 24f279260fc2d1ebd09b2bd4114f2be11859e925,
 `src/ar6/metrics` and notebook `335_chapter7_generate_metrics.ipynb`, MIT licence).
 
@@ -24,13 +25,23 @@ Data:
 
 Differences from the AR6 code (Table 7.SM.7):
 
-- SF6 uses the lifetime of 1000 yr of AR6 Table 7.15 (GWP100 24 300, as in the static IPCC 2021
-  methods) instead of the 3200 yr of Table 7.SM.7 (GWP100 25 200); see `lifetime_overrides` in
+- The radiative efficiencies of CO2, CH4 and N2O are the derivative of the Meinshausen et al.
+  (2020) forcing relative to pre-industrial concentrations, at the 2019 background: 1.39e-5,
+  3.74e-4 and 3.21e-3 W m⁻² ppb⁻¹, as corrected by the AR6 WGI errata (7 Oct 2025). The AR6 code
+  used the 2019 background as the reference concentration (1.33e-5, 3.89e-4, 3.19e-3), which the
+  errata corrected together with Tables 7.15 and 7.SM.7. With only these three values changed, the
+  same method reproduces both the original (2021) and the corrected tables (`tests/test_ar6_core.py`).
+- SF6 uses the assessed lifetime of 1000 yr, as the corrected Table 7.SM.7 (GWP100 23 500), instead
+  of the 3200 yr of `hodnebrog20.csv`; see `lifetime_overrides` in
   `ar6_parameters.json`.
 - The CO2 from the oxidation of fossil CH4 (AR6 Eq. 7.SM.5.8; yield 0.75, OH lifetime 9.7 yr),
   which the Table 7.SM.7 code does not contain, is computed analytically and without the
-  climate–carbon feedback (already part of the CO2 impulse response). This reproduces Table 7.15
-  (fossil 82.5 / 29.8 / 10.0, non-fossil 79.7 / 27.0 / 7.2).
+  climate–carbon feedback (already part of the CO2 impulse response). This reproduces the corrected
+  Table 7.15 (fossil 77.4 / 28.1 / 9.5, non-fossil 74.7 / 25.3 / 6.8).
+- The corrected Table 7.SM.7 of the errata contains copy errors in the AGWP/GWP columns of at least
+  HFO-1123, HFO-1132a (vinylidene fluoride) and HFO-1141 (e.g. HFO-1141 repeats the values of
+  HFC-43-10mee; HFO-1132a shows GWP100 880 for a lifetime of 5 days). The package computes these
+  gases with the same method as all others (vinylidene fluoride GWP100 0.050).
 
 ### Indirect (precursor) gases
 
